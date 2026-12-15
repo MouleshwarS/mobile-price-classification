@@ -509,4 +509,8 @@ tech_theme = Base(
 )
 
 if __name__ == "__main__":
-    demo.launch(theme=tech_theme)
+    demo.launch(theme=tech_theme, 
+                server_name="127.0.0.1",
+                server_port=7860,
+                inbrowser=True,
+                pwa=True)
