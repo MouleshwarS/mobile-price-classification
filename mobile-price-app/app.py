@@ -12,7 +12,7 @@ import torch
 
 import gradio as gr
 from gradio.themes.base import Base
-from gradio.themes.utils import colors, fonts
+from gradio.themes.utils import colors, fonts, sizes
 
 from features import (
     PRICE_RANGE_NAMES,
@@ -31,6 +31,8 @@ model.load_state_dict(
     torch.load("residual_mlp_mobile_price.pth", map_location=device, weights_only=True)
 )
 model.eval()
+
+PAGE_SIZE = 50
 
 
 def build_raw_dataframe(
@@ -141,29 +143,29 @@ def predict_single_device(
         background: var(--background-fill-secondary);
         margin-top: 6px;
     ">
-        <div style="font-weight: 600; font-size: 14px; margin-bottom: 10px; color: var(--body-text-color);">
+        <div style="font-weight: 600; font-size: 16px; margin-bottom: 10px; color: var(--body-text-color);">
             Derived Hardware & Display Metrics
         </div>
         <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;">
             <div style="padding: 8px 10px; border: 1px solid var(--border-color-primary); border-radius: 8px; background: var(--background-fill-primary);">
-                <div style="font-size: 11px; color: var(--body-text-color-subdued);">Total Display Resolution</div>
-                <div style="font-size: 15px; font-weight: 600; margin-top: 2px;">{df_feat['Total_Pixels'].iloc[0] / 1e6:.2f} MP <span style="font-size: 11px; font-weight: 400; color: var(--body-text-color-subdued);">({int(px_width)}×{int(px_height)})</span></div>
+                <div style="font-size: 13px; color: var(--body-text-color-subdued);">Total Display Resolution</div>
+                <div style="font-size: 17px; font-weight: 600; margin-top: 2px;">{df_feat['Total_Pixels'].iloc[0] / 1e6:.2f} MP <span style="font-size: 13px; font-weight: 400; color: var(--body-text-color-subdued);">({int(px_width)}×{int(px_height)})</span></div>
             </div>
             <div style="padding: 8px 10px; border: 1px solid var(--border-color-primary); border-radius: 8px; background: var(--background-fill-primary);">
-                <div style="font-size: 11px; color: var(--body-text-color-subdued);">Approx. Pixel Density</div>
-                <div style="font-size: 15px; font-weight: 600; margin-top: 2px;">{df_feat['Approx_PPI'].iloc[0]:.0f} PPI</div>
+                <div style="font-size: 13px; color: var(--body-text-color-subdued);">Approx. Pixel Density</div>
+                <div style="font-size: 17px; font-weight: 600; margin-top: 2px;">{df_feat['Approx_PPI'].iloc[0]:.0f} PPI</div>
             </div>
             <div style="padding: 8px 10px; border: 1px solid var(--border-color-primary); border-radius: 8px; background: var(--background-fill-primary);">
-                <div style="font-size: 11px; color: var(--body-text-color-subdued);">RAM per CPU Core</div>
-                <div style="font-size: 15px; font-weight: 600; margin-top: 2px;">{df_feat['RAM_Per_Core'].iloc[0]:.0f} MB / core</div>
+                <div style="font-size: 13px; color: var(--body-text-color-subdued);">RAM per CPU Core</div>
+                <div style="font-size: 17px; font-weight: 600; margin-top: 2px;">{df_feat['RAM_Per_Core'].iloc[0]:.0f} MB / core</div>
             </div>
             <div style="padding: 8px 10px; border: 1px solid var(--border-color-primary); border-radius: 8px; background: var(--background-fill-primary);">
-                <div style="font-size: 11px; color: var(--body-text-color-subdued);">Battery Energy Density</div>
-                <div style="font-size: 15px; font-weight: 600; margin-top: 2px;">{df_feat['Battery_Per_Gram'].iloc[0]:.2f} mAh / g</div>
+                <div style="font-size: 13px; color: var(--body-text-color-subdued);">Battery Energy Density</div>
+                <div style="font-size: 17px; font-weight: 600; margin-top: 2px;">{df_feat['Battery_Per_Gram'].iloc[0]:.2f} mAh / g</div>
             </div>
             <div style="grid-column: span 2; padding: 8px 10px; border: 1px solid var(--border-color-primary); border-radius: 8px; background: var(--background-fill-primary);">
-                <div style="font-size: 11px; color: var(--body-text-color-subdued);">Combined Camera & Connectivity</div>
-                <div style="font-size: 15px; font-weight: 600; margin-top: 2px;">{int(df_feat['Total_Camera_MP'].iloc[0])} MP Total Camera &nbsp;|&nbsp; {int(df_feat['Connectivity_Score'].iloc[0])} / 6 Wireless & UI Features</div>
+                <div style="font-size: 13px; color: var(--body-text-color-subdued);">Combined Camera & Connectivity</div>
+                <div style="font-size: 17px; font-weight: 600; margin-top: 2px;">{int(df_feat['Total_Camera_MP'].iloc[0])} MP Total Camera &nbsp;|&nbsp; {int(df_feat['Connectivity_Score'].iloc[0])} / 6 Wireless & UI Features</div>
             </div>
         </div>
     </div>
@@ -259,6 +261,47 @@ def plot_ram_sensitivity(
     return fig
 
 
+def get_page_slice(df_preview: pd.DataFrame | None, page_idx: int):
+    if df_preview is None or len(df_preview) == 0:
+        return (
+            pd.DataFrame(),
+            0,
+            "<div style='text-align:center; padding-top:6px;'><b>Showing 0 predictions</b></div>",
+            gr.update(interactive=False),
+            gr.update(interactive=False),
+        )
+
+    total_rows = len(df_preview)
+    total_pages = max(1, (total_rows + PAGE_SIZE - 1) // PAGE_SIZE)
+    page_idx = max(0, min(page_idx, total_pages - 1))
+
+    start = page_idx * PAGE_SIZE
+    end = min(start + PAGE_SIZE, total_rows)
+    page_df = df_preview.iloc[start:end]
+
+    status = (
+        f"<div style='text-align:center; padding-top:6px;'>"
+        f"Showing <b>{start + 1:,}–{end:,}</b> of <b>{total_rows:,}</b> predictions "
+        f"&nbsp;|&nbsp; Page <b>{page_idx + 1}</b> / <b>{total_pages}</b>"
+        f"</div>"
+    )
+    return (
+        page_df,
+        page_idx,
+        status,
+        gr.update(interactive=page_idx > 0),
+        gr.update(interactive=page_idx < total_pages - 1),
+    )
+
+
+def go_prev_page(df_preview: pd.DataFrame | None, page_idx: int):
+    return get_page_slice(df_preview, page_idx - 1)
+
+
+def go_next_page(df_preview: pd.DataFrame | None, page_idx: int):
+    return get_page_slice(df_preview, page_idx + 1)
+
+
 def predict_batch_csv(csv_file):
     if csv_file is None:
         raise gr.Error("Please upload a CSV file first.")
@@ -298,7 +341,7 @@ def predict_batch_csv(csv_file):
     df_out = df_in.drop(columns=["price_range"], errors="ignore").copy()
     df_out["price_range"] = pred_classes
     df_out["Predicted_Tier"] = [PRICE_RANGE_NAMES[c] for c in pred_classes]
-    df_out["Confidence"] = np.round(top_confs, 4)
+    df_out["Confidence"] = np.round(top_confs.astype(np.float64), 4)
 
     # Summary distribution plot
     counts = pd.Series(pred_classes).value_counts().reindex(range(4), fill_value=0)
@@ -339,7 +382,10 @@ def predict_batch_csv(csv_file):
         "Predicted_Tier",
         "Confidence",
     ]
-    return fig, out_path, df_out[preview_cols].head(15)
+    df_preview = df_out[preview_cols].reset_index(drop=True)
+    page_df, page_idx, status, prev_upd, next_upd = get_page_slice(df_preview, 0)
+
+    return fig, out_path, df_preview, page_idx, page_df, status, prev_upd, next_upd
 
 
 # --- Device Presets (Modernized Specs Calibrated to Model Decision Boundaries) ---
@@ -356,10 +402,10 @@ EXAMPLES = [
 
 
 # --- Gradio Interface ---
-with gr.Blocks(title="Mobile Price Tier Simulator") as demo:
+with gr.Blocks(title="Mobile Price Tier Predictor") as demo:
     gr.Markdown(
         """
-        # Smartphone Specification & Price Tier Simulator
+        # Mobile Price Tier Predictor
         Powered by a **Linear Residual MLP** trained on hardware, display resolution, battery, and connectivity telemetry (4 market price tiers).
         """
     )
@@ -475,12 +521,42 @@ with gr.Blocks(title="Mobile Price Tier Simulator") as demo:
 
             batch_btn = gr.Button("Run Batch Inference", variant="primary")
             batch_plot = gr.Plot(label="Catalog Price Tier Distribution")
-            batch_preview = gr.Dataframe(label="Preview (First 15 Predictions)")
+
+            batch_df_state = gr.State(value=None)
+            batch_page_state = gr.State(value=0)
+
+            with gr.Row():
+                prev_page_btn = gr.Button(f"← Previous {PAGE_SIZE}", size="sm", scale=1, interactive=False)
+                page_status = gr.Markdown(
+                    "<div style='text-align:center; padding-top:6px;'>Run batch inference to view predictions.</div>"
+                )
+                next_page_btn = gr.Button(f"Next {PAGE_SIZE} →", size="sm", scale=1, interactive=False)
+
+            batch_preview = gr.Dataframe(label="Predictions Preview")
 
             batch_btn.click(
                 fn=predict_batch_csv,
                 inputs=csv_input,
-                outputs=[batch_plot, csv_output, batch_preview],
+                outputs=[
+                    batch_plot,
+                    csv_output,
+                    batch_df_state,
+                    batch_page_state,
+                    batch_preview,
+                    page_status,
+                    prev_page_btn,
+                    next_page_btn,
+                ],
+            )
+            prev_page_btn.click(
+                fn=go_prev_page,
+                inputs=[batch_df_state, batch_page_state],
+                outputs=[batch_preview, batch_page_state, page_status, prev_page_btn, next_page_btn],
+            )
+            next_page_btn.click(
+                fn=go_next_page,
+                inputs=[batch_df_state, batch_page_state],
+                outputs=[batch_preview, batch_page_state, page_status, prev_page_btn, next_page_btn],
             )
 
     # Populate Tab 1 outputs on initial page load
@@ -494,14 +570,15 @@ tech_theme = Base(
     primary_hue=colors.indigo,
     secondary_hue=colors.cyan,
     neutral_hue=colors.slate,
+    text_size=sizes.text_lg,
     font=[
-        fonts.GoogleFont("Space Grotesk"),
+        fonts.GoogleFont("Inter"),
         "ui-sans-serif",
         "system-ui",
         "sans-serif",
     ],
     font_mono=[
-        fonts.GoogleFont("JetBrains Mono"),
+        fonts.GoogleFont("IBM Plex Mono"),
         "ui-monospace",
         "SFMono-Regular",
         "monospace",
@@ -509,8 +586,10 @@ tech_theme = Base(
 )
 
 if __name__ == "__main__":
-    demo.launch(theme=tech_theme, 
-                server_name="127.0.0.1",
-                server_port=7860,
-                inbrowser=True,
-                pwa=True)
+    demo.launch(
+        theme=tech_theme,
+        server_name="127.0.0.1",
+        server_port=7860,
+        inbrowser=True,
+        pwa=True,
+    )
