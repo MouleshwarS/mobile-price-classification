@@ -4,9 +4,17 @@ Designed ML and Deep Learning models with optimal hyperparameters to classify sm
 
 ## Repository Structure
 
-- `notebooks/Mobile_Price_EDA.ipynb` — Exploratory data analysis, feature distributions, and correlation study of the mobile price dataset.
-- `notebooks/` — Benchmarking notebooks (`LR`, `DT`, `RF`, `HGB`, `NN`, `Residual_MLP`) for 4-class smartphone price tier classification.
-- `mobile-price-app/` — Interactive Gradio web application (`app.py`), shared domain feature engineering (`features.py`), trained Linear Residual MLP weights (`.pth`), fitted `ColumnTransformer` preprocessing pipeline (`.joblib`), and unlabeled catalog data (`test.csv`).
+<details>
+<summary><b>Click to expand the repository structure</b></summary>
+
+<br>
+
+- **`notebooks/`**
+  - `Mobile_Price_EDA.ipynb` — Exploratory data analysis, feature distributions, and correlation study of the mobile price dataset.
+  - Benchmarking notebooks (`LR`, `DT`, `RF`, `HGB`, `NN`, `Residual_MLP`) for 4-class smartphone price tier classification.
+- **`mobile-price-app/`** — Interactive Gradio web application (`app.py`), shared domain feature engineering (`features.py`), trained Linear Residual MLP weights (`.pth`), fitted `ColumnTransformer` preprocessing pipeline (`.joblib`), and unlabeled catalog data (`test.csv`).
+
+</details>
 
 ## Dataset Description
 
